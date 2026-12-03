@@ -1,0 +1,268 @@
+{% extends "base.html" %}
+
+{% block title %}Executive Dashboard - SmartAttend AI{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+
+    <!-- Top Banner & Quick Actions -->
+    <div class="bg-gradient-to-r from-blue-700 via-indigo-700 to-slate-900 rounded-3xl p-6 md:p-8 text-white shadow-xl relative overflow-hidden flex flex-col md:flex-row md:items-center justify-between gap-6">
+        <div class="relative z-10">
+            <div class="inline-flex items-center space-x-2 px-3 py-1 bg-white/10 backdrop-blur-md rounded-full text-xs font-semibold text-blue-200 mb-3 border border-white/10">
+                <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                <span>AI Face Engine Active ({{ total_encodings }} Encodings Loaded)</span>
+            </div>
+            <h1 class="text-2xl md:text-3xl font-extrabold tracking-tight">Academic Attendance Intelligence</h1>
+            <p class="text-blue-100 text-sm mt-1 max-w-xl">
+                Real-time biometric monitoring, automated attendance verification, and academic analytics for computer science department.
+            </p>
+        </div>
+
+        <div class="relative z-10 flex flex-wrap gap-3">
+            <a href="/live" class="px-5 py-2.5 bg-emerald-500 hover:bg-emerald-600 text-white font-semibold text-sm rounded-xl shadow-lg shadow-emerald-500/25 flex items-center space-x-2 transition transform active:scale-95">
+                <i data-lucide="video" class="w-4 h-4"></i>
+                <span>Launch Live Camera</span>
+            </a>
+            <a href="/students/register" class="px-5 py-2.5 bg-white/10 hover:bg-white/20 border border-white/20 text-white font-semibold text-sm rounded-xl backdrop-blur-md flex items-center space-x-2 transition">
+                <i data-lucide="user-plus" class="w-4 h-4"></i>
+                <span>Register Face</span>
+            </a>
+            <a href="/api/attendance/export" class="px-4 py-2.5 bg-white/10 hover:bg-white/20 border border-white/20 text-white font-semibold text-sm rounded-xl backdrop-blur-md flex items-center space-x-2 transition" title="Export CSV">
+                <i data-lucide="download" class="w-4 h-4"></i>
+                <span>Export CSV</span>
+            </a>
+        </div>
+    </div>
+
+    <!-- 4 Key Metric KPI Cards -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+        
+        <!-- Total Students -->
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
+            <div>
+                <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Registered Students</p>
+                <h3 class="text-3xl font-extrabold text-slate-800 mt-1">{{ total_students }}</h3>
+                <span class="text-xs font-medium text-emerald-600 flex items-center mt-1">
+                    <i data-lucide="check" class="w-3.5 h-3.5 mr-0.5"></i> All faces synced
+                </span>
+            </div>
+            <div class="w-12 h-12 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center">
+                <i data-lucide="users" class="w-6 h-6"></i>
+            </div>
+        </div>
+
+        <!-- Today's Present -->
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
+            <div>
+                <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Present Today</p>
+                <h3 class="text-3xl font-extrabold text-slate-800 mt-1">{{ today_present }}</h3>
+                <span class="text-xs font-medium text-slate-500 mt-1 block">Out of {{ total_students }} students</span>
+            </div>
+            <div class="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                <i data-lucide="user-check" class="w-6 h-6"></i>
+            </div>
+        </div>
+
+        <!-- Attendance Rate -->
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
+            <div>
+                <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Today's Attendance Rate</p>
+                <h3 class="text-3xl font-extrabold text-slate-800 mt-1">{{ attendance_rate }}%</h3>
+                <div class="w-28 bg-slate-100 rounded-full h-1.5 mt-2 overflow-hidden">
+                    <div class="bg-blue-600 h-1.5 rounded-full" style="width: {{ attendance_rate }}%"></div>
+                </div>
+            </div>
+            <div class="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
+                <i data-lucide="percent" class="w-6 h-6"></i>
+            </div>
+        </div>
+
+        <!-- Defaulters Count -->
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
+            <div>
+                <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Attendance Shortage (&lt;75%)</p>
+                <h3 class="text-3xl font-extrabold text-rose-600 mt-1">{{ defaulters_count }}</h3>
+                <a href="/defaulters" class="text-xs font-semibold text-rose-600 hover:underline flex items-center mt-1">
+                    View Defaulter List &rarr;
+                </a>
+            </div>
+            <div class="w-12 h-12 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center">
+                <i data-lucide="alert-octagon" class="w-6 h-6"></i>
+            </div>
+        </div>
+    </div>
+
+    <!-- Analytics Charts -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        
+        <!-- Attendance Trends Line Chart -->
+        <div class="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm">
+            <div class="flex items-center justify-between mb-4">
+                <div>
+                    <h3 class="font-bold text-slate-800">Attendance Trend (Past 7 Days)</h3>
+                    <p class="text-xs text-slate-400">Daily unique student attendance progression</p>
+                </div>
+                <div class="px-2.5 py-1 bg-blue-50 text-blue-700 text-xs font-semibold rounded-lg">
+                    Real-time
+                </div>
+            </div>
+            <div class="h-64">
+                <canvas id="trendChart"></canvas>
+            </div>
+        </div>
+
+        <!-- Course Attendance Bar Chart -->
+        <div class="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm">
+            <div class="flex items-center justify-between mb-4">
+                <div>
+                    <h3 class="font-bold text-slate-800">Subject-Wise Attendance</h3>
+                    <p class="text-xs text-slate-400">Distribution across active semester courses</p>
+                </div>
+                <div class="px-2.5 py-1 bg-indigo-50 text-indigo-700 text-xs font-semibold rounded-lg">
+                    Semester 8
+                </div>
+            </div>
+            <div class="h-64">
+                <canvas id="courseChart"></canvas>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Recent Attendance Logs Table -->
+    <div class="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="p-6 border-b border-slate-100 flex items-center justify-between">
+            <div>
+                <h3 class="font-bold text-slate-800 text-lg">Recent Verified Attendance Logs</h3>
+                <p class="text-xs text-slate-400">Latest biometric verification events captured by the AI engine</p>
+            </div>
+            <a href="/attendance" class="text-xs font-semibold text-blue-600 hover:text-blue-800 flex items-center space-x-1">
+                <span>View All History</span>
+                <i data-lucide="chevron-right" class="w-4 h-4"></i>
+            </a>
+        </div>
+
+        <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-sm">
+                <thead>
+                    <tr class="bg-slate-50 text-slate-400 text-xs uppercase tracking-wider font-semibold border-b border-slate-100">
+                        <th class="py-3 px-6">Student Roll</th>
+                        <th class="py-3 px-6">Name</th>
+                        <th class="py-3 px-6">Subject / Course</th>
+                        <th class="py-3 px-6">Date &amp; Time</th>
+                        <th class="py-3 px-6">AI Confidence</th>
+                        <th class="py-3 px-6">Status</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 font-medium text-slate-700">
+                    {% if recent_records %}
+                        {% for r in recent_records %}
+                        <tr class="hover:bg-slate-50/80 transition">
+                            <td class="py-3.5 px-6 font-mono text-xs text-blue-600 font-semibold">{{ r.student_roll }}</td>
+                            <td class="py-3.5 px-6 font-semibold text-slate-900">{{ r.student_name }}</td>
+                            <td class="py-3.5 px-6">
+                                <span class="px-2.5 py-0.5 bg-slate-100 rounded-md text-xs font-semibold text-slate-700">{{ r.course_code }}</span>
+                            </td>
+                            <td class="py-3.5 px-6 text-xs text-slate-500">{{ r.date }} {{ r.time }}</td>
+                            <td class="py-3.5 px-6">
+                                <span class="inline-flex items-center space-x-1 text-xs font-semibold text-emerald-600">
+                                    <i data-lucide="shield-check" class="w-3.5 h-3.5"></i>
+                                    <span>{{ (r.confidence_score * 100)|round|int }}%</span>
+                                </span>
+                            </td>
+                            <td class="py-3.5 px-6">
+                                <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-700">
+                                    Present
+                                </span>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    {% else %}
+                        <tr>
+                            <td colspan="6" class="py-8 text-center text-slate-400 text-sm">
+                                <i data-lucide="calendar-x" class="w-8 h-8 mx-auto mb-2 text-slate-300"></i>
+                                No attendance marked yet today. Start the Live Camera to begin tracking.
+                            </td>
+                        </tr>
+                    {% endif %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // Initialize Dashboard Analytics Charts with Chart.js
+    async function loadDashboardCharts() {
+        try {
+            const res = await fetch('/api/stats');
+            const data = await res.json();
+
+            // 1. Trend Line Chart
+            const ctxTrend = document.getElementById('trendChart').getContext('2d');
+            const gradient = ctxTrend.createLinearGradient(0, 0, 0, 250);
+            gradient.addColorStop(0, 'rgba(37, 99, 235, 0.35)');
+            gradient.addColorStop(1, 'rgba(37, 99, 235, 0.0)');
+
+            new Chart(ctxTrend, {
+                type: 'line',
+                data: {
+                    labels: data.trend_labels.length ? data.trend_labels : ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Today'],
+                    datasets: [{
+                        label: 'Present Students',
+                        data: data.trend_values.length ? data.trend_values : [0, 0, 0, 0, 0, 0, {{ today_present }}],
+                        borderColor: '#2563eb',
+                        backgroundColor: gradient,
+                        fill: true,
+                        tension: 0.4,
+                        borderWidth: 3,
+                        pointBackgroundColor: '#2563eb',
+                        pointRadius: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        y: { beginAtZero: true, grid: { color: '#f1f5f9' } },
+                        x: { grid: { display: false } }
+                    }
+                }
+            });
+
+            // 2. Course Distribution Bar Chart
+            const ctxCourse = document.getElementById('courseChart').getContext('2d');
+            new Chart(ctxCourse, {
+                type: 'bar',
+                data: {
+                    labels: data.course_labels.length ? data.course_labels : ['CS801', 'CS802', 'CS803', 'CS804'],
+                    datasets: [{
+                        label: 'Total Sessions Attended',
+                        data: data.course_counts.length ? data.course_counts : [12, 10, 8, 14],
+                        backgroundColor: ['#3b82f6', '#6366f1', '#8b5cf6', '#ec4899'],
+                        borderRadius: 8
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        y: { beginAtZero: true, grid: { color: '#f1f5f9' } },
+                        x: { grid: { display: false } }
+                    }
+                }
+            });
+
+        } catch (e) {
+            console.error('Failed to load charts:', e);
+        }
+    }
+
+    document.addEventListener('DOMContentLoaded', loadDashboardCharts);
+</script>
+{% endblock %}

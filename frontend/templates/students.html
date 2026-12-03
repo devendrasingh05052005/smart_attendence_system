@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+
+{% block title %}Student Directory - SmartAttend AI{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+
+    <!-- Top Header -->
+    <div class="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+        <div>
+            <h2 class="text-xl font-bold text-slate-800">Department Student Directory</h2>
+            <p class="text-xs text-slate-500 mt-1">Manage enrolled students, biometric profiles, and individual attendance records</p>
+        </div>
+
+        <div class="flex items-center space-x-3 w-full md:w-auto">
+            <div class="relative flex-1 md:w-64">
+                <i data-lucide="search" class="w-4 h-4 absolute left-3.5 top-3 text-slate-400"></i>
+                <input type="text" id="studentSearch" onkeyup="filterStudents()" placeholder="Search roll, name, dept..."
+                    class="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:ring-2 focus:ring-blue-500 focus:outline-none">
+            </div>
+
+            <a href="/students/register" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs rounded-xl shadow-md flex items-center space-x-1.5 transition whitespace-nowrap">
+                <i data-lucide="user-plus" class="w-4 h-4"></i>
+                <span>Register Face</span>
+            </a>
+        </div>
+    </div>
+
+    <!-- Students Directory Table -->
+    <div class="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-sm" id="studentsTable">
+                <thead>
+                    <tr class="bg-slate-50 text-slate-400 text-xs uppercase tracking-wider font-semibold border-b border-slate-100">
+                        <th class="py-3.5 px-6">Student</th>
+                        <th class="py-3.5 px-6">Roll Number</th>
+                        <th class="py-3.5 px-6">Department</th>
+                        <th class="py-3.5 px-6">Sem &amp; Sec</th>
+                        <th class="py-3.5 px-6">Attendance %</th>
+                        <th class="py-3.5 px-6">Status</th>
+                        <th class="py-3.5 px-6 text-right">Actions</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 font-medium text-slate-700">
+                    {% if student_data %}
+                        {% for item in student_data %}
+                        {% set s = item.student %}
+                        <tr class="hover:bg-slate-50/80 transition student-row">
+                            <td class="py-4 px-6 flex items-center space-x-3">
+                                <div class="w-10 h-10 rounded-2xl bg-gradient-to-tr from-blue-600 to-indigo-600 text-white font-bold flex items-center justify-center text-sm shadow-sm">
+                                    {{ s.name[0] }}
+                                </div>
+                                <div>
+                                    <div class="font-bold text-slate-900 student-name">{{ s.name }}</div>
+                                    <div class="text-xs text-slate-400">{{ s.email or 'N/A' }}</div>
+                                </div>
+                            </td>
+                            <td class="py-4 px-6 font-mono text-xs font-semibold text-blue-600 student-roll">
+                                {{ s.roll_number }}
+                            </td>
+                            <td class="py-4 px-6 text-xs text-slate-600 student-dept">
+                                {{ s.department }}
+                            </td>
+                            <td class="py-4 px-6 text-xs text-slate-600 font-medium">
+                                Sem {{ s.semester }} (Sec {{ s.section }})
+                            </td>
+                            <td class="py-4 px-6">
+                                <div class="flex items-center space-x-2">
+                                    <div class="w-20 bg-slate-100 rounded-full h-2 overflow-hidden">
+                                        <div class="h-2 rounded-full {% if item.percentage >= 75 %}bg-emerald-500{% else %}bg-rose-500{% endif %}"
+                                             style="width: {{ item.percentage }}%"></div>
+                                    </div>
+                                    <span class="text-xs font-bold {% if item.percentage >= 75 %}text-emerald-700{% else %}text-rose-600{% endif %}">
+                                        {{ item.percentage }}%
+                                    </span>
+                                </div>
+                            </td>
+                            <td class="py-4 px-6">
+                                {% if item.percentage >= 75 %}
+                                <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800">
+                                    Eligible
+                                </span>
+                                {% else %}
+                                <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-100 text-rose-800">
+                                    Shortage
+                                </span>
+                                {% endif %}
+                            </td>
+                            <td class="py-4 px-6 text-right space-x-2">
+                                <a href="/student-portal?roll_no={{ s.roll_number }}" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-lg transition inline-flex items-center space-x-1">
+                                    <i data-lucide="eye" class="w-3.5 h-3.5"></i>
+                                    <span>Profile</span>
+                                </a>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    {% else %}
+                        <tr>
+                            <td colspan="7" class="py-12 text-center text-slate-400 text-sm">
+                                <i data-lucide="users" class="w-10 h-10 mx-auto mb-2 text-slate-300"></i>
+                                No students found. Click "Register Face" to enroll your first student.
+                            </td>
+                        </tr>
+                    {% endif %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    function filterStudents() {
+        const query = document.getElementById('studentSearch').value.toLowerCase();
+        const rows = document.querySelectorAll('.student-row');
+
+        rows.forEach(row => {
+            const name = row.querySelector('.student-name').innerText.toLowerCase();
+            const roll = row.querySelector('.student-roll').innerText.toLowerCase();
+            const dept = row.querySelector('.student-dept').innerText.toLowerCase();
+
+            if (name.includes(query) || roll.includes(query) || dept.includes(query)) {
+                row.style.display = '';
+            } else {
+                row.style.display = 'none';
+            }
+        });
+    }
+</script>
+{% endblock %}

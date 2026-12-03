@@ -1,12 +1,21 @@
 import cv2
 import face_recognition
 import pickle
+import numpy as np
 from datetime import datetime
 import os
 import pandas as pd
 
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+PKL_PATH = os.path.join(BASE_DIR, "encoded_faces.pkl")
+CSV_PATH = os.path.join(BASE_DIR, "Attendance.csv")
+
 # Load encoded faces
-with open("encoded_faces.pkl", "rb") as f:
+if not os.path.exists(PKL_PATH):
+    print(f"Error: {PKL_PATH} not found! Please run 'python train_faces.py' first.")
+    exit(1)
+
+with open(PKL_PATH, "rb") as f:
     known_faces = pickle.load(f)
 
 # Handle both dictionary and tuple formats
@@ -14,60 +23,118 @@ if isinstance(known_faces, dict):
     known_encodings = known_faces.get("encodings", [])
     known_names = known_faces.get("names", [])
 elif isinstance(known_faces, tuple):
-    known_encodings = known_faces[0]
-    known_names = known_faces[1]
+    known_encodings, known_names = known_faces
 else:
     raise TypeError("encoded_faces.pkl format not recognized!")
 
-# Create attendance file if it doesn't exist
-# Create or check attendance file
-if not os.path.exists("attendance.csv") or os.path.getsize("attendance.csv") == 0:
-    df = pd.DataFrame(columns=["Name", "Date", "Time"])
-    df.to_csv("attendance.csv", index=False)
+if len(known_encodings) == 0:
+    print("Error: No face encodings found in encoded_faces.pkl. Please run 'python train_faces.py' first.")
+    exit(1)
 
+print(f"Loaded {len(known_encodings)} encodings for {len(set(known_names))} person(s): {', '.join(sorted(set(known_names)))}")
+
+# Initialize attendance file
+if not os.path.exists(CSV_PATH) or os.path.getsize(CSV_PATH) == 0:
+    df = pd.DataFrame(columns=["Name", "Date", "Time"])
+    df.to_csv(CSV_PATH, index=False)
+
+# Track marked students
+marked_today = set()
+try:
+    df_curr = pd.read_csv(CSV_PATH)
+    today_str = datetime.now().strftime("%d/%m/%Y")
+    if "Date" in df_curr.columns and "Name" in df_curr.columns:
+        for _, row in df_curr.iterrows():
+            if str(row["Date"]).strip() == today_str:
+                marked_today.add(str(row["Name"]).strip().upper())
+except Exception:
+    pass
 
 # Start webcam
-cap = cv2.VideoCapture(0)
-print("Press 'q' to quit")
+cap = cv2.VideoCapture(0, cv2.CAP_DSHOW)
+if not cap.isOpened():
+    cap = cv2.VideoCapture(0)
+
+if not cap.isOpened():
+    print("Error: Cannot access camera.")
+    exit(1)
+
+print("\nSmart Attendance System active. Press 'q' to Quit.")
+
+process_this_frame = True
+face_locations = []
+face_names = []
+face_confidences = []
+MATCH_THRESHOLD = 0.50
 
 while True:
     ret, frame = cap.read()
     if not ret:
-        print("Failed to access camera")
+        print("Failed to access camera frame.")
         break
 
-    rgb_frame = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-    face_locations = face_recognition.face_locations(rgb_frame)
-    face_encodings = face_recognition.face_encodings(rgb_frame, face_locations)
+    if process_this_frame:
+        # Downscale frame to 1/4 for fast detection
+        small_frame = cv2.resize(frame, (0, 0), fx=0.25, fy=0.25)
+        rgb_small_frame = cv2.cvtColor(small_frame, cv2.COLOR_BGR2RGB)
 
-    for face_encoding, face_location in zip(face_encodings, face_locations):
-        matches = face_recognition.compare_faces(known_encodings, face_encoding)
-        name = "Unknown"
+        face_locations = face_recognition.face_locations(rgb_small_frame)
+        face_encodings = face_recognition.face_encodings(rgb_small_frame, face_locations)
 
-        if True in matches:
-            match_index = matches.index(True)
-            name = known_names[match_index]
+        face_names = []
+        face_confidences = []
 
-            # Mark attendance
-            df = pd.read_csv("attendance.csv")
-            now = datetime.now()
-            dt_string = now.strftime("%d/%m/%Y")
-            time_string = now.strftime("%H:%M:%S")
+        for face_encoding in face_encodings:
+            face_distances = face_recognition.face_distance(known_encodings, face_encoding)
+            best_match_idx = np.argmin(face_distances)
+            min_dist = face_distances[best_match_idx]
 
-            # Only mark once per day
-            if not ((df["Name"] == name) & (df["Date"] == dt_string)).any():
-                df = pd.concat([df, pd.DataFrame([[name, dt_string, time_string]], columns=df.columns)], ignore_index=True)
-                df.to_csv("attendance.csv", index=False)
-                print(f"Attendance marked for {name}")
+            if min_dist < MATCH_THRESHOLD:
+                name = known_names[best_match_idx].upper()
+                confidence = int((1.0 - min_dist) * 100)
 
-        # Draw rectangle and name
-        top, right, bottom, left = face_location
-        cv2.rectangle(frame, (left, top), (right, bottom), (0, 255, 0), 2)
-        cv2.putText(frame, name, (left, top-10), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (0, 255, 0), 2)
+                # Mark attendance once per day
+                if name not in marked_today:
+                    marked_today.add(name)
+                    now = datetime.now()
+                    dt_str = now.strftime("%d/%m/%Y")
+                    tm_str = now.strftime("%H:%M:%S")
 
-    cv2.imshow("Smart Attendance", frame)
+                    new_entry = pd.DataFrame([[name, dt_str, tm_str]], columns=["Name", "Date", "Time"])
+                    new_entry.to_csv(CSV_PATH, mode="a", header=not os.path.exists(CSV_PATH) or os.path.getsize(CSV_PATH) == 0, index=False)
+                    print(f"Attendance marked for: {name} at {tm_str}")
+            else:
+                name = "UNKNOWN"
+                confidence = 0
+
+            face_names.append(name)
+            face_confidences.append(confidence)
+
+    process_this_frame = not process_this_frame
+
+    # Draw rectangles and labels
+    for (top, right, bottom, left), name, conf in zip(face_locations, face_names, face_confidences):
+        top *= 4
+        right *= 4
+        bottom *= 4
+        left *= 4
+
+        if name != "UNKNOWN":
+            box_color = (0, 220, 0)
+            label = f"{name} ({conf}%)"
+        else:
+            box_color = (0, 0, 230)
+            label = "UNKNOWN"
+
+        cv2.rectangle(frame, (left, top), (right, bottom), box_color, 2)
+        (tw, th), _ = cv2.getTextSize(label, cv2.FONT_HERSHEY_DUPLEX, 0.7, 1)
+        cv2.rectangle(frame, (left, bottom - th - 10), (left + tw + 10, bottom), box_color, cv2.FILLED)
+        cv2.putText(frame, label, (left + 5, bottom - 5), cv2.FONT_HERSHEY_DUPLEX, 0.7, (255, 255, 255), 1)
+
+    cv2.imshow("Smart Attendance System - Press 'q' to Quit", frame)
     if cv2.waitKey(1) & 0xFF == ord('q'):
         break
 
 cap.release()
 cv2.destroyAllWindows()
+print("Session terminated.")

@@ -1,0 +1,261 @@
+{% extends "base.html" %}
+
+{% block title %}Register Biometrics - SmartAttend AI{% endblock %}
+
+{% block content %}
+<div class="max-w-4xl mx-auto space-y-6">
+
+    <!-- Header -->
+    <div class="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm flex items-center justify-between">
+        <div>
+            <h2 class="text-xl font-bold text-slate-800">Biometric Student Enrollment Station</h2>
+            <p class="text-xs text-slate-500 mt-1">Register new student details and capture high-resolution face embeddings for the AI database</p>
+        </div>
+        <a href="/students" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl transition flex items-center space-x-1">
+            <i data-lucide="arrow-left" class="w-4 h-4"></i>
+            <span>Back to Directory</span>
+        </a>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+
+        <!-- Left: Student Details Form -->
+        <div class="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm space-y-4">
+            <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider flex items-center space-x-2">
+                <i data-lucide="user" class="w-4 h-4 text-blue-600"></i>
+                <span>Step 1: Student Information</span>
+            </h3>
+
+            <div>
+                <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">Roll Number *</label>
+                <input type="text" id="regRoll" placeholder="e.g. CS2026-045" required
+                    class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-mono focus:ring-2 focus:ring-blue-500 focus:outline-none">
+            </div>
+
+            <div>
+                <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">Full Name *</label>
+                <input type="text" id="regName" placeholder="e.g. Rahul Verma" required
+                    class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
+            </div>
+
+            <div>
+                <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">College Email</label>
+                <input type="email" id="regEmail" placeholder="rahul.verma@college.edu"
+                    class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">Semester</label>
+                    <select id="regSem" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm">
+                        <option value="8">Semester 8</option>
+                        <option value="7">Semester 7</option>
+                        <option value="6">Semester 6</option>
+                        <option value="5">Semester 5</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">Section</label>
+                    <input type="text" id="regSection" value="A" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-mono">
+                </div>
+            </div>
+
+            <div>
+                <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">Department</label>
+                <input type="text" id="regDept" value="Computer Science & Engineering" class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm">
+            </div>
+
+        </div>
+
+        <!-- Right: Live WebCam Capture Station -->
+        <div class="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm space-y-4 flex flex-col justify-between">
+            <div>
+                <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider flex items-center space-x-2 mb-3">
+                    <i data-lucide="camera" class="w-4 h-4 text-emerald-600"></i>
+                    <span>Step 2: Live Face Capture</span>
+                </h3>
+
+                <!-- WebCam Frame -->
+                <div class="bg-slate-900 rounded-2xl overflow-hidden relative aspect-video flex items-center justify-center border border-slate-800">
+                    <video id="captureVideo" autoplay playsinline muted class="w-full h-full object-cover"></video>
+                    
+                    <!-- Guide Frame -->
+                    <div class="absolute inset-0 pointer-events-none flex items-center justify-center">
+                        <div class="w-44 h-56 border-2 border-dashed border-emerald-400/60 rounded-full flex items-center justify-center">
+                            <span class="text-[10px] text-white/60 bg-black/50 px-2 py-0.5 rounded-full">Align Face Here</span>
+                        </div>
+                    </div>
+
+                    <!-- Counter Badge -->
+                    <div id="captureCountBadge" class="absolute top-3 left-3 px-3 py-1 bg-black/60 backdrop-blur-md text-white rounded-full text-xs font-bold border border-white/10">
+                        Samples: 0 / 5
+                    </div>
+                </div>
+
+                <!-- Thumbnails Strip -->
+                <div id="thumbnailsStrip" class="flex gap-2 mt-3 min-h-[50px] overflow-x-auto py-1">
+                    <span class="text-xs text-slate-400 self-center">No samples captured yet. Click capture button below.</span>
+                </div>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="space-y-2 pt-2">
+                <button type="button" onclick="startBurstCapture()" id="captureBtn"
+                    class="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm rounded-xl shadow-md transition flex items-center justify-center space-x-2">
+                    <i data-lucide="aperture" class="w-4 h-4"></i>
+                    <span>Capture 5 Facial Samples</span>
+                </button>
+
+                <button type="button" onclick="submitEnrollment()" id="saveBtn" disabled
+                    class="w-full py-3 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold text-sm rounded-xl shadow-md transition flex items-center justify-center space-x-2">
+                    <i data-lucide="check-circle" class="w-4 h-4"></i>
+                    <span>Complete Enrollment &amp; Train AI</span>
+                </button>
+            </div>
+        </div>
+
+    </div>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    let capStream = null;
+    let capturedBlobs = [];
+    const videoEl = document.getElementById('captureVideo');
+
+    async function initRegistrationCamera() {
+        try {
+            capStream = await navigator.mediaDevices.getUserMedia({
+                video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: 'user' },
+                audio: false
+            });
+            videoEl.srcObject = capStream;
+        } catch (e) {
+            showToast('Camera error: ' + e.message, 'error');
+        }
+    }
+
+    async function startBurstCapture() {
+        const name = document.getElementById('regName').value.trim();
+        if (!name) {
+            showToast('Please enter Student Name first!', 'error');
+            document.getElementById('regName').focus();
+            return;
+        }
+
+        capturedBlobs = [];
+        const strip = document.getElementById('thumbnailsStrip');
+        strip.innerHTML = '';
+        const capBtn = document.getElementById('captureBtn');
+        capBtn.disabled = true;
+
+        showToast('Hold still! Capturing 5 angles...', 'info');
+
+        for (let i = 1; i <= 5; i++) {
+            capBtn.innerText = `Capturing Sample ${i}/5...`;
+            document.getElementById('captureCountBadge').innerText = `Samples: ${i} / 5`;
+
+            // Draw current frame to hidden canvas
+            const c = document.createElement('canvas');
+            c.width = 640;
+            c.height = 480;
+            c.getContext('2d').drawImage(videoEl, 0, 0, 640, 480);
+
+            // Convert to blob
+            await new Promise(resolve => {
+                c.toBlob(blob => {
+                    capturedBlobs.push(blob);
+                    
+                    // Show thumbnail
+                    const img = document.createElement('img');
+                    img.src = URL.createObjectURL(blob);
+                    img.className = 'w-14 h-14 object-cover rounded-xl border-2 border-emerald-500 shadow-sm';
+                    strip.appendChild(img);
+                    resolve();
+                }, 'image/jpeg', 0.85);
+            });
+
+            // 350ms delay between shots for slight head angle movement
+            await new Promise(r => setTimeout(r, 380));
+        }
+
+        capBtn.disabled = false;
+        capBtn.innerHTML = `<i data-lucide="refresh-cw" class="w-4 h-4 mr-1"></i> Retake Samples`;
+        lucide.createIcons();
+
+        document.getElementById('saveBtn').disabled = false;
+        showToast('5 Samples captured! Now click "Complete Enrollment"', 'success');
+    }
+
+    async function submitEnrollment() {
+        const roll = document.getElementById('regRoll').value.trim();
+        const name = document.getElementById('regName').value.trim();
+        const email = document.getElementById('regEmail').value.trim();
+        const sem = parseInt(document.getElementById('regSem').value);
+        const sec = document.getElementById('regSection').value.trim();
+        const dept = document.getElementById('regDept').value.trim();
+
+        if (!roll || !name) {
+            showToast('Roll Number and Name are required!', 'error');
+            return;
+        }
+
+        if (capturedBlobs.length === 0) {
+            showToast('Please capture face samples first!', 'error');
+            return;
+        }
+
+        const saveBtn = document.getElementById('saveBtn');
+        saveBtn.disabled = true;
+        saveBtn.innerText = 'Creating Student Record...';
+
+        try {
+            // 1. Create Student
+            const createRes = await fetch('/api/students', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    roll_number: roll,
+                    name: name,
+                    email: email,
+                    semester: sem,
+                    section: sec,
+                    department: dept
+                })
+            });
+
+            const studentData = await createRes.json();
+            if (!createRes.ok) throw new Error(studentData.detail || 'Failed to create student.');
+
+            // 2. Upload Face Photos
+            saveBtn.innerText = 'Uploading Photos & Training AI...';
+            const formData = new FormData();
+            capturedBlobs.forEach((blob, idx) => {
+                formData.append('files', blob, `sample_${idx}.jpg`);
+            });
+
+            const uploadRes = await fetch(`/api/students/${studentData.student_id}/save_photos`, {
+                method: 'POST',
+                body: formData
+            });
+
+            const uploadData = await uploadRes.json();
+            if (!uploadRes.ok) throw new Error(uploadData.detail || 'Photo upload failed.');
+
+            showToast(`Enrollment complete! Trained ${uploadData.saved_photos} photos for ${name}.`, 'success');
+            setTimeout(() => {
+                window.location.href = '/students';
+            }, 1200);
+
+        } catch (err) {
+            showToast(err.message, 'error');
+            saveBtn.disabled = false;
+            saveBtn.innerText = 'Complete Enrollment & Train AI';
+        }
+    }
+
+    document.addEventListener('DOMContentLoaded', initRegistrationCamera);
+</script>
+{% endblock %}

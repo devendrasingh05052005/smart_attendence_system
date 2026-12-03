@@ -1,0 +1,19 @@
+# Python & Virtual Environment
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+
+# Local Runtime Databases, Logs & Backups
+attendance.db
+Attendance.csv
+dataset_backup/
+.env
+
+# IDE & OS
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store

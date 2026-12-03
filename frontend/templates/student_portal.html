@@ -1,0 +1,210 @@
+{% extends "base.html" %}
+
+{% block title %}Student Self-Service Attendance Portal{% endblock %}
+
+{% block content %}
+<div class="max-w-4xl mx-auto space-y-6">
+
+    <!-- Search Hero Card -->
+    <div class="bg-gradient-to-r from-blue-700 via-indigo-700 to-slate-900 rounded-3xl p-8 text-white shadow-xl text-center space-y-4">
+        <span class="inline-flex items-center space-x-1.5 px-3 py-1 bg-white/10 rounded-full text-xs font-semibold text-blue-200 border border-white/10">
+            <i data-lucide="graduation-cap" class="w-4 h-4"></i>
+            <span>Student Self-Service Attendance Verification</span>
+        </span>
+        <h1 class="text-3xl font-extrabold tracking-tight">Check Your Academic Attendance</h1>
+        <p class="text-blue-100 text-xs max-w-md mx-auto">
+            Enter your university roll number to view verified biometric check-in history and examination eligibility status.
+        </p>
+
+        <!-- Roll Number Search Bar -->
+        <form method="GET" action="/student-portal" class="max-w-md mx-auto flex gap-2 pt-2">
+            <input type="text" name="roll_no" value="{{ searched_roll }}" placeholder="Enter Roll No. (e.g. CS2026-001)" required
+                class="flex-1 px-4 py-3 bg-white text-slate-900 rounded-2xl text-sm font-mono font-bold focus:outline-none focus:ring-4 focus:ring-blue-400/50 shadow-inner">
+            <button type="submit" class="px-6 py-3 bg-blue-500 hover:bg-blue-600 font-bold text-sm text-white rounded-2xl shadow-lg transition flex items-center space-x-1.5">
+                <i data-lucide="search" class="w-4 h-4"></i>
+                <span>Search</span>
+            </button>
+        </form>
+    </div>
+
+    {% if student %}
+    <!-- Student Profile & Summary Card -->
+    <div class="bg-white p-6 md:p-8 rounded-3xl border border-slate-200 shadow-sm space-y-6">
+        
+        <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-6 border-b border-slate-100">
+            <div class="flex items-center space-x-4">
+                <div class="w-16 h-16 rounded-2xl bg-gradient-to-tr from-blue-600 to-indigo-600 text-white font-extrabold text-2xl flex items-center justify-center shadow-md">
+                    {{ student.name[0] }}
+                </div>
+                <div>
+                    <h2 class="text-2xl font-bold text-slate-900">{{ student.name }}</h2>
+                    <div class="text-xs font-mono text-blue-600 font-bold mt-0.5">{{ student.roll_number }}</div>
+                    <div class="text-xs text-slate-400 mt-0.5">{{ student.department }} • Semester {{ student.semester }} (Sec {{ student.section }})</div>
+                </div>
+            </div>
+
+            <!-- Eligibility Badge -->
+            <div>
+                {% if percentage >= 75 %}
+                <div class="p-3 bg-emerald-50 border border-emerald-200 rounded-2xl text-right">
+                    <span class="inline-flex items-center space-x-1 text-xs font-bold text-emerald-700">
+                        <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+                        <span>EXAMINATION ELIGIBLE</span>
+                    </span>
+                    <div class="text-[11px] text-emerald-600 mt-0.5">Meets 75% minimum criteria</div>
+                </div>
+                {% else %}
+                <div class="p-3 bg-rose-50 border border-rose-200 rounded-2xl text-right">
+                    <span class="inline-flex items-center space-x-1 text-xs font-bold text-rose-700">
+                        <i data-lucide="alert-triangle" class="w-4 h-4"></i>
+                        <span>ATTENDANCE SHORTAGE</span>
+                    </span>
+                    <div class="text-[11px] text-rose-600 mt-0.5">Below 75% threshold</div>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Attendance Stats Counters -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div class="p-4 bg-slate-50 rounded-2xl border border-slate-200 text-center">
+                <span class="text-xs text-slate-500 font-semibold uppercase">Total Working Days</span>
+                <div class="text-2xl font-extrabold text-slate-800 mt-1" id="statTotalDays">{{ total_days }}</div>
+            </div>
+            <div class="p-4 bg-slate-50 rounded-2xl border border-slate-200 text-center">
+                <span class="text-xs text-slate-500 font-semibold uppercase">Sessions Attended</span>
+                <div class="text-2xl font-extrabold text-slate-800 mt-1" id="statAttended">{{ records|length }}</div>
+            </div>
+            <div class="p-4 bg-slate-50 rounded-2xl border border-slate-200 text-center">
+                <span class="text-xs text-slate-500 font-semibold uppercase">Aggregate Percentage</span>
+                <div class="text-2xl font-extrabold {% if percentage >= 75 %}text-emerald-600{% else %}text-rose-600{% endif %} mt-1">
+                    {{ percentage }}%
+                </div>
+            </div>
+        </div>
+
+        <!-- Smart Bunk Planner & Future Attendance Simulator -->
+        <div class="p-6 rounded-3xl border {% if percentage >= 75 %}bg-emerald-50/50 border-emerald-200{% else %}bg-amber-50/50 border-amber-200{% endif %} space-y-4">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center space-x-2.5">
+                    <span class="w-8 h-8 rounded-xl {% if percentage >= 75 %}bg-emerald-100 text-emerald-700{% else %}bg-amber-100 text-amber-700{% endif %} flex items-center justify-center font-bold">
+                        <i data-lucide="calculator" class="w-4 h-4"></i>
+                    </span>
+                    <div>
+                        <h4 class="font-bold text-sm text-slate-800">Smart Bunk & Attendance Eligibility Planner</h4>
+                        <p class="text-xs text-slate-500">Based on University Mandatory 75% Academic Regulation Criteria</p>
+                    </div>
+                </div>
+                <span class="px-2.5 py-1 text-xs font-bold rounded-full {% if percentage >= 75 %}bg-emerald-100 text-emerald-700{% else %}bg-amber-100 text-amber-800{% endif %}">
+                    {% if percentage >= 75 %}Safe Margin Available{% else %}Attendance Shortage Alert{% endif %}
+                </span>
+            </div>
+
+            <div class="text-xs text-slate-700 bg-white/80 p-4 rounded-2xl border border-slate-200/60 leading-relaxed">
+                {% if percentage >= 75 %}
+                    {% set safe_leaves = ((records|length / 0.75) - total_days)|int %}
+                    🎉 <strong class="text-emerald-700">Safe Attendance Zone:</strong> You currently have <strong>{{ percentage }}%</strong> attendance. You can safely miss up to <strong class="text-slate-900 underline">{{ safe_leaves if safe_leaves > 0 else 0 }} upcoming lecture(s)</strong> and your aggregate will still remain safely at or above 75%!
+                {% else %}
+                    {% set needed = ((0.75 * total_days - records|length) / 0.25)|round|int %}
+                    ⚠️ <strong class="text-amber-700">Immediate Action Required:</strong> Your attendance is <strong>{{ percentage }}%</strong> (short by {{ (75 - percentage)|round(1) }}%). You need to attend the next <strong class="text-slate-900 underline">{{ needed if needed > 0 else 1 }} upcoming lecture(s) continuously</strong> without missing any to regain 75% examination eligibility.
+                {% endif %}
+            </div>
+
+            <!-- Interactive Attendance Projection Simulator -->
+            <div class="bg-white p-4 rounded-2xl border border-slate-200/80 space-y-3">
+                <div class="flex items-center justify-between text-xs">
+                    <span class="font-bold text-slate-700 flex items-center space-x-1">
+                        <i data-lucide="sliders" class="w-3.5 h-3.5 text-blue-600"></i>
+                        <span>Future Projection Simulator:</span>
+                    </span>
+                    <span class="font-bold text-blue-600">Attend Next <span id="simDaysCount">5</span> Lectures</span>
+                </div>
+                <input type="range" id="futureClassesSlider" min="1" max="25" value="5" oninput="simulateFutureAttendance(this.value)"
+                    class="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-blue-600">
+                <div class="p-3 bg-blue-50/70 border border-blue-100 rounded-xl flex items-center justify-between text-xs">
+                    <span class="text-slate-600">Projected Attendance after attending <strong id="simFutureText">5</strong> continuous classes:</span>
+                    <span class="text-sm font-extrabold text-blue-700 font-mono" id="simResultPercent">Calculating...</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Attended Dates Table -->
+        <div class="pt-4">
+            <h3 class="font-bold text-slate-800 text-sm mb-3">Verified Biometric Check-in History</h3>
+            <div class="overflow-x-auto rounded-2xl border border-slate-100">
+                <table class="w-full text-left border-collapse text-xs">
+                    <thead>
+                        <tr class="bg-slate-50 text-slate-400 font-semibold uppercase border-b border-slate-100">
+                            <th class="py-3 px-4">Subject</th>
+                            <th class="py-3 px-4">Date</th>
+                            <th class="py-3 px-4">Time</th>
+                            <th class="py-3 px-4">Method</th>
+                            <th class="py-3 px-4">Status</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100 font-medium text-slate-700">
+                        {% if records %}
+                            {% for r in records %}
+                            <tr>
+                                <td class="py-3 px-4 font-mono font-bold text-blue-600">{{ r.course_code }}</td>
+                                <td class="py-3 px-4">{{ r.date }}</td>
+                                <td class="py-3 px-4 font-mono">{{ r.time }}</td>
+                                <td class="py-3 px-4">{{ r.verification_method }}</td>
+                                <td class="py-3 px-4 text-emerald-600 font-bold">Present</td>
+                            </tr>
+                            {% endfor %}
+                        {% else %}
+                            <tr>
+                                <td colspan="5" class="py-6 text-center text-slate-400">No attendance records found yet.</td>
+                            </tr>
+                        {% endif %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+    </div>
+    {% elif searched_roll %}
+    <div class="bg-white p-8 rounded-3xl border border-slate-200 shadow-sm text-center space-y-3">
+        <i data-lucide="user-x" class="w-10 h-10 text-rose-500 mx-auto"></i>
+        <h3 class="font-bold text-slate-800 text-base">Student Roll Number Not Found</h3>
+        <p class="text-xs text-slate-500">No student matching "{{ searched_roll }}" was found in the database. Please verify the roll number.</p>
+    </div>
+    {% endif %}
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    const currentAttended = {{ records|length if records else 0 }};
+    const currentTotalDays = {{ total_days if total_days else 1 }};
+
+    function simulateFutureAttendance(futureClasses) {
+        futureClasses = parseInt(futureClasses) || 0;
+        const countSpan = document.getElementById('simDaysCount');
+        const futureText = document.getElementById('simFutureText');
+        const resultEl = document.getElementById('simResultPercent');
+        
+        if (countSpan) countSpan.innerText = futureClasses;
+        if (futureText) futureText.innerText = futureClasses;
+
+        const newAttended = currentAttended + futureClasses;
+        const newTotal = currentTotalDays + futureClasses;
+        const projectedPercent = Math.min(100, ((newAttended / Math.max(1, newTotal)) * 100)).toFixed(1);
+
+        if (resultEl) {
+            resultEl.innerText = `${projectedPercent}%`;
+            if (projectedPercent >= 75) {
+                resultEl.className = 'text-sm font-extrabold text-emerald-600 font-mono';
+            } else {
+                resultEl.className = 'text-sm font-extrabold text-rose-600 font-mono';
+            }
+        }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        simulateFutureAttendance(5);
+    });
+</script>
+{% endblock %}

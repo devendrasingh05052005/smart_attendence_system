@@ -1,0 +1,686 @@
+{% extends "base.html" %}
+
+{% block title %}Live Camera Attendance - SmartAttend AI{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+
+    <!-- Top Navigation & Controls Header -->
+    <div class="bg-white p-5 rounded-3xl border border-slate-200 shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+        <div>
+            <div class="flex items-center space-x-2">
+                <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-ping"></span>
+                <h2 id="systemModeTitle" class="text-xl font-bold text-slate-800">Classroom Lecture Attendance</h2>
+            </div>
+            <p id="systemModeSubtitle" class="text-xs text-slate-500 mt-0.5">Enterprise Hybrid Architecture • Synchronized with academic timetable</p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-3 w-full md:w-auto">
+            <!-- Hybrid System Mode Switcher -->
+            <div class="flex items-center bg-slate-100 p-1 rounded-2xl border border-slate-200">
+                <button type="button" onclick="switchSystemMode('classroom')" id="modeClassroomBtn"
+                    class="px-3.5 py-1.5 rounded-xl text-xs font-bold transition flex items-center space-x-1.5 bg-white text-blue-600 shadow-sm">
+                    <i data-lucide="graduation-cap" class="w-4 h-4"></i>
+                    <span>Classroom Camera</span>
+                </button>
+                <button type="button" onclick="switchSystemMode('gate')" id="modeGateBtn"
+                    class="px-3.5 py-1.5 rounded-xl text-xs font-bold transition flex items-center space-x-1.5 text-slate-500 hover:text-slate-800">
+                    <i data-lucide="shield-check" class="w-4 h-4"></i>
+                    <span>Gate Entry Kiosk</span>
+                </button>
+            </div>
+
+            <!-- Active Subject Dropdown -->
+            <div id="courseSelectContainer" class="flex items-center space-x-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5">
+                <i data-lucide="book" class="w-4 h-4 text-blue-600"></i>
+                <label class="text-xs font-semibold text-slate-500">Period / Subject:</label>
+                <select id="activeCourseSelect" class="bg-transparent text-sm font-bold text-slate-800 focus:outline-none">
+                    {% for c in courses %}
+                    <option value="{{ c.course_code }}">{{ c.course_code }} - {{ c.course_name }}</option>
+                    {% endfor %}
+                    <option value="CAMPUS_GATE">CAMPUS_GATE - Daily Entry</option>
+                </select>
+            </div>
+
+            <!-- Terminal Badge -->
+            <div id="terminalStatusBadge" class="px-3.5 py-2 bg-emerald-50 text-emerald-700 text-xs font-semibold rounded-xl border border-emerald-200 flex items-center space-x-1.5">
+                <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                <span id="terminalBadgeText">Classroom AI Camera Live</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Live Screen Grid -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+        <!-- Left 2 Columns: Video Feed Monitor -->
+        <div class="lg:col-span-2 space-y-4">
+            <div class="bg-slate-950 rounded-3xl overflow-hidden border border-slate-800 shadow-2xl relative aspect-video flex items-center justify-center">
+                
+                <!-- Direct Laptop WebCam Video View -->
+                <video id="webcamVideo" autoplay playsinline muted class="w-full h-full object-cover"></video>
+                <canvas id="detectionCanvas" class="absolute inset-0 w-full h-full pointer-events-none"></canvas>
+
+                <!-- Overlay Target Guide Box -->
+                <div class="absolute inset-0 pointer-events-none flex items-center justify-center">
+                    <div class="w-60 h-72 border-2 border-dashed border-white/30 rounded-3xl flex items-center justify-center">
+                        <span class="text-xs text-white/60 font-medium px-3 py-1 bg-black/40 backdrop-blur-md rounded-full">Face Camera Clearly</span>
+                    </div>
+                </div>
+
+                <!-- Live Camera Status Pill -->
+                <div class="absolute top-4 left-4 z-20 flex items-center space-x-2 px-3 py-1 bg-black/60 backdrop-blur-md rounded-full text-xs font-semibold text-white border border-white/10">
+                    <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                    <span id="camStatusBadge">Laptop WebCam Live</span>
+                </div>
+
+                <!-- Live Face Count Overlay -->
+                <div class="absolute top-4 right-4 z-20 flex items-center space-x-2 px-3 py-1 bg-black/60 backdrop-blur-md rounded-full text-xs font-semibold text-white border border-white/10">
+                    <span id="faceCountBadge">0 Faces Detected</span>
+                </div>
+
+                <!-- Floating Recognition Banner (Appears on detection) -->
+                <div id="recognitionBanner" class="hidden absolute bottom-6 left-1/2 transform -translate-x-1/2 z-30 px-6 py-3 bg-emerald-600 text-white rounded-2xl shadow-xl flex items-center space-x-3 transition-all duration-300">
+                    <i data-lucide="check-circle" class="w-5 h-5 text-emerald-200"></i>
+                    <div>
+                        <div class="text-xs text-emerald-100 uppercase tracking-wider font-semibold">Attendance Verified</div>
+                        <div id="bannerStudentName" class="text-base font-bold">Student Name</div>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- Video Controls Bar -->
+            <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-3">
+                <div class="flex items-center space-x-3 text-xs text-slate-500">
+                    <span class="flex items-center space-x-1"><i data-lucide="shield-check" class="w-3.5 h-3.5 text-blue-600"></i> Anti-Duplicate</span>
+                    <span class="flex items-center space-x-1"><i data-lucide="users" class="w-3.5 h-3.5 text-indigo-600"></i> Multi-Face</span>
+                    <span class="flex items-center space-x-1"><i data-lucide="eye" class="w-3.5 h-3.5 text-emerald-600"></i> Liveness (Blink)</span>
+                </div>
+                <div class="flex items-center space-x-2">
+                    <button onclick="openSessionSummaryModal()" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-lg shadow-sm transition flex items-center space-x-1">
+                        <i data-lucide="clipboard-check" class="w-3.5 h-3.5"></i>
+                        <span>Finish Class</span>
+                    </button>
+                    <button onclick="toggleLiveness()" id="livenessBtn" class="px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-semibold rounded-lg transition flex items-center space-x-1 border border-emerald-200">
+                        <i data-lucide="scan" class="w-3.5 h-3.5"></i>
+                        <span id="livenessText">Liveness: ON</span>
+                    </button>
+                    <button onclick="startLaptopWebcam()" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-lg transition flex items-center space-x-1">
+                        <i data-lucide="rotate-cw" class="w-3.5 h-3.5"></i>
+                        <span>Reset</span>
+                    </button>
+                    <button onclick="toggleSound()" id="soundBtn" class="px-3 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-semibold rounded-lg transition flex items-center space-x-1 border border-blue-200">
+                        <i data-lucide="volume-2" class="w-3.5 h-3.5"></i>
+                        <span id="soundText">Voice: ON</span>
+                    </button>
+                    <button onclick="toggleVoiceLang()" id="voiceLangBtn" title="Switch Voice Language: English / Hindi / Chime" class="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-lg transition border border-slate-200">
+                        <span id="langText">EN</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right 1 Column: Real-Time Attendees List & Quick Override -->
+        <div class="space-y-6">
+            
+            <!-- Live Attendance Roster Card -->
+            <div class="bg-white p-5 rounded-3xl border border-slate-200 shadow-sm flex flex-col h-[520px]">
+                <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+                    <div>
+                        <h3 class="font-bold text-slate-800">Marked Attendance</h3>
+                        <p class="text-xs text-slate-400">Students marked in current session</p>
+                    </div>
+                    <span id="sessionCountBadge" class="px-2.5 py-1 bg-emerald-100 text-emerald-700 font-bold text-xs rounded-full">
+                        {{ today_records|length }} Present
+                    </span>
+                </div>
+
+                <!-- Scrollable Attendee Cards List -->
+                <div id="attendeesList" class="flex-1 overflow-y-auto py-3 space-y-2.5 pr-1">
+                    {% if today_records %}
+                        {% for r in today_records %}
+                        <div class="p-3 bg-slate-50 hover:bg-blue-50/50 rounded-2xl border border-slate-200/80 flex items-center justify-between transition">
+                            <div class="flex items-center space-x-3">
+                                <div class="w-9 h-9 rounded-xl bg-blue-600 text-white font-bold flex items-center justify-center text-xs shadow-sm">
+                                    {{ r.student_name[0] }}
+                                </div>
+                                <div>
+                                    <div class="text-sm font-bold text-slate-800">{{ r.student_name }}</div>
+                                    <div class="text-xs font-mono text-slate-400">{{ r.student_roll }} • {{ r.time }}</div>
+                                </div>
+                            </div>
+                            <span class="px-2 py-0.5 bg-emerald-100 text-emerald-700 text-xs font-semibold rounded-md">
+                                Verified
+                            </span>
+                        </div>
+                        {% endfor %}
+                    {% else %}
+                        <div id="emptyAttendeePlaceholder" class="h-full flex flex-col items-center justify-center text-center p-6 text-slate-400 text-xs">
+                            <i data-lucide="scan" class="w-10 h-10 mb-2 text-slate-300 animate-pulse"></i>
+                            Waiting for faces in camera view...
+                        </div>
+                    {% endif %}
+                </div>
+
+                <!-- Manual Attendance Override Form -->
+                <div class="pt-3 border-t border-slate-100">
+                    <form onsubmit="handleManualAttendance(event)" class="space-y-2">
+                        <div class="flex gap-2">
+                            <input type="text" id="manualRollInput" placeholder="Manual Roll No. (e.g. CS2026-001)" required
+                                class="flex-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 font-mono">
+                            <button type="submit" class="px-3.5 py-2 bg-slate-800 hover:bg-slate-900 text-white font-semibold text-xs rounded-xl shadow transition">
+                                Mark
+                            </button>
+                        </div>
+                        <div class="flex items-center space-x-1.5 text-[11px] text-slate-500">
+                            <label class="font-semibold text-slate-400">Reason:</label>
+                            <select id="manualReasonSelect" class="flex-1 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 text-xs font-medium text-slate-700 focus:outline-none">
+                                <option value="Manual Override">Faculty Manual Mark</option>
+                                <option value="OD - Official Duty">OD - Official Duty / College Event</option>
+                                <option value="Sports Representation">Sports / Cultural Participation</option>
+                                <option value="Medical Approved">Medical Leave (Approved)</option>
+                            </select>
+                        </div>
+                    </form>
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
+
+<!-- End-of-Lecture Session Summary Modal -->
+<div id="sessionSummaryModal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-lg w-full border border-slate-200 shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+        <div class="p-5 bg-gradient-to-r from-blue-600 to-indigo-600 text-white flex items-center justify-between">
+            <div>
+                <span class="text-[11px] font-semibold uppercase tracking-wider text-blue-100">Official Lecture Turnout Report</span>
+                <h3 class="text-lg font-bold" id="modalCourseTitle">Session Attendance Summary</h3>
+            </div>
+            <button onclick="closeSessionSummaryModal()" class="p-1.5 hover:bg-white/20 rounded-xl text-white transition">
+                <i data-lucide="x" class="w-5 h-5"></i>
+            </button>
+        </div>
+
+        <div class="p-5 space-y-4">
+            <!-- Counters -->
+            <div class="grid grid-cols-3 gap-3 text-center">
+                <div class="p-3 bg-slate-50 rounded-2xl border border-slate-100">
+                    <div class="text-[10px] font-semibold text-slate-400 uppercase">Enrolled</div>
+                    <div class="text-xl font-bold text-slate-800" id="modalTotalCount">-</div>
+                </div>
+                <div class="p-3 bg-emerald-50 rounded-2xl border border-emerald-100">
+                    <div class="text-[10px] font-semibold text-emerald-600 uppercase">Present</div>
+                    <div class="text-xl font-bold text-emerald-700" id="modalPresentCount">-</div>
+                </div>
+                <div class="p-3 bg-rose-50 rounded-2xl border border-rose-100">
+                    <div class="text-[10px] font-semibold text-rose-500 uppercase">Absent</div>
+                    <div class="text-xl font-bold text-rose-600" id="modalAbsentCount">-</div>
+                </div>
+            </div>
+
+            <!-- Attendance % Progress -->
+            <div>
+                <div class="flex justify-between text-xs font-bold mb-1">
+                    <span class="text-slate-600">Attendance Percentage</span>
+                    <span id="modalPercentageText" class="text-blue-600">0%</span>
+                </div>
+                <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                    <div id="modalProgressBar" class="h-full bg-blue-600 transition-all duration-500" style="width: 0%"></div>
+                </div>
+            </div>
+
+            <!-- Absentees List -->
+            <div>
+                <h4 class="text-xs font-bold uppercase text-slate-500 mb-1.5 flex items-center justify-between">
+                    <span>Absentees in This Session</span>
+                    <span id="modalAbsentBadge" class="text-[10px] text-rose-600 bg-rose-50 px-2 py-0.5 rounded-full font-semibold">0 Absent</span>
+                </h4>
+                <div id="modalAbsentList" class="max-h-28 overflow-y-auto space-y-1 p-2 bg-slate-50 rounded-xl border border-slate-100 text-xs text-slate-700">
+                    <!-- Populated via JS -->
+                </div>
+            </div>
+
+            <!-- Actions -->
+            <div class="pt-3 border-t border-slate-100 flex items-center justify-end space-x-2">
+                <button type="button" onclick="copySessionWhatsApp()" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs rounded-xl shadow-sm transition flex items-center space-x-1.5">
+                    <i data-lucide="share-2" class="w-4 h-4"></i>
+                    <span>Share WhatsApp</span>
+                </button>
+                <a href="/attendance" class="px-3.5 py-2 bg-slate-800 hover:bg-slate-900 text-white font-semibold text-xs rounded-xl shadow-sm transition flex items-center space-x-1.5">
+                    <i data-lucide="file-text" class="w-4 h-4"></i>
+                    <span>Audit Logs</span>
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Audio Chime for Verified Attendance -->
+<audio id="successChime" preload="auto">
+    <source src="https://cdn.freesound.org/previews/320/320655_5260872-lq.mp3" type="audio/mpeg">
+</audio>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    let soundEnabled = true;
+    let livenessEnabled = true;
+    let voiceLang = 'EN'; // 'EN', 'HI', 'CHIME'
+    let currentSystemMode = 'classroom'; // 'classroom' (Lecture-wise) or 'gate' (Daily Check-in)
+    let videoStream = null;
+    let isProcessing = false;
+    let isLoopRunning = false;
+    let lastSessionReport = null;
+
+    // Track students marked in this session to prevent duplicate cards/sounds
+    const markedStudentsToday = new Set([
+        {% for r in today_records %}
+        "{{ r.student_name|upper }}",
+        {% endfor %}
+    ]);
+
+    const videoEl = document.getElementById('webcamVideo');
+    const canvasEl = document.getElementById('detectionCanvas');
+    const ctx = canvasEl.getContext('2d');
+    const chimeEl = document.getElementById('successChime');
+
+    // Persistent offscreen canvas for snapshotting (prevents memory allocation lag)
+    const offscreenCanvas = document.createElement('canvas');
+    offscreenCanvas.width = 480;
+    offscreenCanvas.height = 360;
+    const offscreenCtx = offscreenCanvas.getContext('2d', { willReadFrequently: true });
+
+    // 1. Initialize Laptop WebCam Directly
+    async function startLaptopWebcam() {
+        try {
+            if (videoStream) {
+                videoStream.getTracks().forEach(track => track.stop());
+            }
+
+            videoStream = await navigator.mediaDevices.getUserMedia({
+                video: {
+                    width: { ideal: 640 },
+                    height: { ideal: 480 },
+                    facingMode: 'user'
+                },
+                audio: false
+            });
+
+            videoEl.srcObject = videoStream;
+            videoEl.onloadedmetadata = () => {
+                canvasEl.width = videoEl.videoWidth || 640;
+                canvasEl.height = videoEl.videoHeight || 480;
+                if (!isLoopRunning) {
+                    isLoopRunning = true;
+                    runDetectionCycle();
+                }
+            };
+        } catch (err) {
+            console.error('Webcam access error:', err);
+            showToast('Cannot access laptop camera. Please check camera permissions in your browser.', 'error');
+        }
+    }
+
+    // 2. Controlled Lag-Free Detection Cycle
+    // Only captures next frame AFTER the server finishes the previous frame!
+    async function runDetectionCycle() {
+        if (!videoEl.paused && !videoEl.ended && videoEl.readyState >= 2 && !isProcessing) {
+            isProcessing = true;
+            try {
+                // Draw current frame into offscreen canvas
+                offscreenCtx.drawImage(videoEl, 0, 0, 480, 360);
+                const base64Img = offscreenCanvas.toDataURL('image/jpeg', 0.70);
+                const activeCourse = document.getElementById('activeCourseSelect').value;
+
+                const res = await fetch('/api/recognize_frame', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        image_base64: base64Img,
+                        course_code: activeCourse,
+                        system_mode: currentSystemMode,
+                        require_liveness: livenessEnabled
+                    })
+                });
+
+                const data = await res.json();
+                if (data.status === 'success') {
+                    renderDetections(data.detections);
+                    if (data.new_marked && data.new_marked.length > 0) {
+                        data.new_marked.forEach(rec => handleNewlyMarked(rec));
+                    }
+                }
+            } catch (e) {
+                // Ignore transient network errors
+            } finally {
+                isProcessing = false;
+            }
+        }
+
+        // Wait 250ms AFTER processing finishes before triggering next check
+        setTimeout(runDetectionCycle, 250);
+    }
+
+    // 3. Render Face Boxes & Names on Canvas using normalized coordinates
+    function renderDetections(detections) {
+        ctx.clearRect(0, 0, canvasEl.width, canvasEl.height);
+        document.getElementById('faceCountBadge').innerText = `${detections.length} Face(s) in View`;
+
+        const cw = canvasEl.width;
+        const ch = canvasEl.height;
+
+        detections.forEach(det => {
+            let x, y, w, h;
+            if (det.box) {
+                x = det.box.left * cw;
+                y = det.box.top * ch;
+                w = (det.box.right - det.box.left) * cw;
+                h = (det.box.bottom - det.box.top) * ch;
+            } else {
+                return;
+            }
+
+            const isRecognized = det.is_recognized;
+            const isMarked = det.already_marked || markedStudentsToday.has(det.name.toUpperCase());
+            const isLive = det.is_live;
+
+            let color = '#ef4444'; // Red for UNKNOWN
+            let label = 'UNKNOWN';
+
+            if (isRecognized) {
+                if (isMarked) {
+                    color = '#10b981'; // Green
+                    label = `${det.name} (${det.confidence}%) ✓ Marked`;
+                } else if (isLive) {
+                    color = '#10b981'; // Green
+                    label = `${det.name} (${det.confidence}%) ✓ Real Person`;
+                } else {
+                    color = '#f59e0b'; // Amber / Warning
+                    label = `${det.name} (👁️ Blink To Verify)`;
+                }
+            }
+
+            // Draw bounding rectangle
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 3;
+            ctx.strokeRect(x, y, w, h);
+
+            // Label background badge
+            ctx.font = 'bold 13px sans-serif';
+            const textWidth = ctx.measureText(label).width;
+            const badgeWidth = Math.max(w, textWidth + 14);
+
+            ctx.fillStyle = color;
+            ctx.fillRect(x, Math.max(0, y - 26), badgeWidth, 26);
+
+            // Label text
+            ctx.fillStyle = '#ffffff';
+            ctx.fillText(label, x + 7, Math.max(18, y - 8));
+        });
+    }
+
+    // 4. Handle Newly Marked Student Event
+    function handleNewlyMarked(rec) {
+        const studentKey = rec.name.toUpperCase();
+        if (markedStudentsToday.has(studentKey)) {
+            return; // Already marked today! Do not add duplicate cards or repeat alerts.
+        }
+        markedStudentsToday.add(studentKey);
+
+        // Update top Present counter badge
+        const countBadge = document.getElementById('sessionCountBadge');
+        if (countBadge) {
+            countBadge.innerText = `${markedStudentsToday.size} Present`;
+        }
+
+        if (soundEnabled) {
+            // Play success chime
+            if (chimeEl) {
+                chimeEl.currentTime = 0;
+                chimeEl.play().catch(() => {});
+            }
+            // Multilingual Voice Text-to-Speech Greeting
+            if (voiceLang !== 'CHIME' && 'speechSynthesis' in window) {
+                try {
+                    window.speechSynthesis.cancel(); // Clear any ongoing speech
+                    let text = "";
+                    if (voiceLang === 'HI') {
+                        text = (currentSystemMode === 'gate') 
+                            ? `Campus me swagat hai, ${rec.name}! Entry darj ho gayi hai.`
+                            : `Namaste ${rec.name}! ${rec.course} attendance darj ho gayi hai.`;
+                    } else {
+                        text = (currentSystemMode === 'gate') 
+                            ? `Welcome to campus, ${rec.name}! Entry registered.`
+                            : `Welcome, ${rec.name}! ${rec.course} attendance marked.`;
+                    }
+                    const utterance = new SpeechSynthesisUtterance(text);
+                    utterance.rate = 0.95;
+                    utterance.pitch = 1.0;
+                    utterance.lang = (voiceLang === 'HI') ? 'hi-IN' : 'en-US';
+                    window.speechSynthesis.speak(utterance);
+                } catch (speechErr) {
+                    console.warn('Speech synthesis error:', speechErr);
+                }
+            }
+        }
+
+        // Show floating banner
+        const banner = document.getElementById('recognitionBanner');
+        document.getElementById('bannerStudentName').innerText = `${rec.name} (${rec.roll})`;
+        banner.classList.remove('hidden');
+        setTimeout(() => banner.classList.add('hidden'), 3500);
+
+        // Prepend card to right roster
+        const placeholder = document.getElementById('emptyAttendeePlaceholder');
+        if (placeholder) placeholder.remove();
+
+        const list = document.getElementById('attendeesList');
+        const card = document.createElement('div');
+        card.className = 'p-3 bg-emerald-50 border border-emerald-200 rounded-2xl flex items-center justify-between transition animate-pulse';
+        card.innerHTML = `
+            <div class="flex items-center space-x-3">
+                <div class="w-9 h-9 rounded-xl bg-emerald-600 text-white font-bold flex items-center justify-center text-xs shadow-sm">
+                    ${rec.name[0]}
+                </div>
+                <div>
+                    <div class="text-sm font-bold text-slate-800">${rec.name}</div>
+                    <div class="text-xs font-mono text-slate-400">${rec.roll} • ${rec.time}</div>
+                </div>
+            </div>
+            <span class="px-2 py-0.5 bg-emerald-200 text-emerald-800 text-xs font-semibold rounded-md">Marked</span>
+        `;
+        list.prepend(card);
+        showToast(`Attendance Marked: ${rec.name}`, 'success');
+    }
+
+    // 5. Manual Attendance Override
+    async function handleManualAttendance(e) {
+        e.preventDefault();
+        const rollInput = document.getElementById('manualRollInput');
+        const roll = rollInput.value.trim();
+        const course = document.getElementById('activeCourseSelect').value;
+        const reason = document.getElementById('manualReasonSelect').value;
+
+        try {
+            const res = await fetch('/api/attendance/manual', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ 
+                    roll_number: roll, 
+                    course_code: course,
+                    reason: reason
+                })
+            });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.detail || 'Student not found.');
+
+            showToast(`Manual attendance (${reason}) marked for ${data.student}`, 'success');
+            rollInput.value = '';
+            setTimeout(() => window.location.reload(), 1000);
+        } catch (err) {
+            showToast(err.message, 'error');
+        }
+    }
+
+    function toggleSound() {
+        soundEnabled = !soundEnabled;
+        document.getElementById('soundText').innerText = soundEnabled ? 'Voice: ON' : 'Voice: OFF';
+    }
+
+    function toggleVoiceLang() {
+        if (voiceLang === 'EN') {
+            voiceLang = 'HI';
+            document.getElementById('langText').innerText = 'HI';
+            showToast('Voice Language: Hindi (हिंदी)', 'info');
+        } else if (voiceLang === 'HI') {
+            voiceLang = 'CHIME';
+            document.getElementById('langText').innerText = 'MUTE';
+            showToast('Voice Language: Mute / Chime Only', 'info');
+        } else {
+            voiceLang = 'EN';
+            document.getElementById('langText').innerText = 'EN';
+            showToast('Voice Language: English (EN)', 'info');
+        }
+    }
+
+    // End-of-Lecture Session Summary Modal
+    async function openSessionSummaryModal() {
+        const activeCourse = document.getElementById('activeCourseSelect').value;
+        try {
+            const res = await fetch(`/api/session_summary?course_code=${encodeURIComponent(activeCourse)}`);
+            const data = await res.json();
+            if (data.status !== 'success') throw new Error('Failed to fetch summary');
+
+            lastSessionReport = data;
+            document.getElementById('modalCourseTitle').innerText = `${data.course_code} - Session Turnout`;
+            document.getElementById('modalTotalCount').innerText = data.total;
+            document.getElementById('modalPresentCount').innerText = data.present_count;
+            document.getElementById('modalAbsentCount').innerText = data.absent_count;
+            document.getElementById('modalPercentageText').innerText = `${data.percentage}%`;
+            document.getElementById('modalProgressBar').style.width = `${data.percentage}%`;
+            document.getElementById('modalAbsentBadge').innerText = `${data.absent_count} Absent`;
+
+            const absentListContainer = document.getElementById('modalAbsentList');
+            if (data.absent_students.length === 0) {
+                absentListContainer.innerHTML = `<div class="text-center py-3 text-emerald-600 font-bold">🎉 100% Attendance! All students present.</div>`;
+            } else {
+                absentListContainer.innerHTML = data.absent_students.map(s => `
+                    <div class="flex items-center justify-between p-1.5 bg-white rounded-lg border border-slate-100">
+                        <span class="font-bold text-slate-800">${s.name}</span>
+                        <span class="font-mono text-rose-600 font-semibold">${s.roll}</span>
+                    </div>
+                `).join('');
+            }
+
+            document.getElementById('sessionSummaryModal').classList.remove('hidden');
+        } catch (e) {
+            showToast('Could not load session summary.', 'error');
+        }
+    }
+
+    function closeSessionSummaryModal() {
+        document.getElementById('sessionSummaryModal').classList.add('hidden');
+    }
+
+    function copySessionWhatsApp() {
+        if (!lastSessionReport || !lastSessionReport.whatsapp_summary) return;
+        navigator.clipboard.writeText(lastSessionReport.whatsapp_summary).then(() => {
+            showToast('Session attendance report copied to clipboard! Ready to paste in WhatsApp.', 'success');
+        }).catch(() => {
+            window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(lastSessionReport.whatsapp_summary)}`, '_blank');
+        });
+    }
+
+    function toggleLiveness() {
+        livenessEnabled = !livenessEnabled;
+        const btn = document.getElementById('livenessBtn');
+        const text = document.getElementById('livenessText');
+        if (livenessEnabled) {
+            btn.className = 'px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-semibold rounded-lg transition flex items-center space-x-1 border border-emerald-200';
+            text.innerText = 'Liveness: ON';
+            showToast('Anti-Spoofing Enabled: Eye-Blink Required', 'info');
+        } else {
+            btn.className = 'px-3 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-700 text-xs font-semibold rounded-lg transition flex items-center space-x-1 border border-amber-200';
+            text.innerText = 'Liveness: OFF';
+            showToast('Anti-Spoofing Bypassed: Instant Recognition Mode', 'warning');
+        }
+    }
+
+    // Hybrid Architecture Switcher: Classroom vs Gate Entry
+    function switchSystemMode(mode) {
+        currentSystemMode = mode;
+        const classroomBtn = document.getElementById('modeClassroomBtn');
+        const gateBtn = document.getElementById('modeGateBtn');
+        const title = document.getElementById('systemModeTitle');
+        const subtitle = document.getElementById('systemModeSubtitle');
+        const courseContainer = document.getElementById('courseSelectContainer');
+        const select = document.getElementById('activeCourseSelect');
+        const badgeText = document.getElementById('terminalBadgeText');
+        const camStatus = document.getElementById('camStatusBadge');
+
+        if (mode === 'gate') {
+            gateBtn.className = 'px-3.5 py-1.5 rounded-xl text-xs font-bold transition flex items-center space-x-1.5 bg-white text-emerald-700 shadow-sm';
+            classroomBtn.className = 'px-3.5 py-1.5 rounded-xl text-xs font-bold transition flex items-center space-x-1.5 text-slate-500 hover:text-slate-800';
+            title.innerText = 'Campus Gate Entry Terminal';
+            subtitle.innerText = 'Daily campus in-out biometric punch-in at main college entrance';
+            select.value = 'CAMPUS_GATE';
+            courseContainer.classList.add('opacity-60', 'pointer-events-none');
+            badgeText.innerText = 'Gate Terminal 01 (In/Out)';
+            camStatus.innerText = '🏛️ Gate Terminal Live';
+            showToast('Switched to Campus Gate Entry Mode (Daily Check-in)', 'info');
+        } else {
+            classroomBtn.className = 'px-3.5 py-1.5 rounded-xl text-xs font-bold transition flex items-center space-x-1.5 bg-white text-blue-600 shadow-sm';
+            gateBtn.className = 'px-3.5 py-1.5 rounded-xl text-xs font-bold transition flex items-center space-x-1.5 text-slate-500 hover:text-slate-800';
+            title.innerText = 'Classroom Lecture Attendance';
+            subtitle.innerText = 'Subject-wise biometric attendance with auto-timetable synchronization';
+            courseContainer.classList.remove('opacity-60', 'pointer-events-none');
+            autoSelectPeriodByTime();
+            badgeText.innerText = 'Classroom AI Camera Live';
+            camStatus.innerText = '🎓 Classroom AI Camera Live';
+            showToast('Switched to Classroom Lecture Mode (Subject Attendance)', 'info');
+        }
+    }
+
+    // Auto-Timetable Integration
+    function autoSelectPeriodByTime() {
+        const select = document.getElementById('activeCourseSelect');
+        if (!select) return;
+        const hour = new Date().getHours();
+        
+        // College Timetable Slots:
+        // 9-10 AM: CS801
+        // 10-11 AM: CS802
+        // 11-12 PM: CS803
+        // 12-1 PM: CS804
+        // 2-3 PM: CS801
+        // 3-4 PM: CS802
+        let targetCode = 'GENERAL';
+        if (hour === 9 || hour === 14) targetCode = 'CS801';
+        else if (hour === 10 || hour === 15) targetCode = 'CS802';
+        else if (hour === 11) targetCode = 'CS803';
+        else if (hour === 12) targetCode = 'CS804';
+
+        for (let opt of select.options) {
+            if (opt.value === targetCode) {
+                select.value = targetCode;
+                return;
+            }
+        }
+        const courseOptions = Array.from(select.options).filter(o => o.value !== 'GENERAL');
+        if (courseOptions.length > 0 && hour >= 8 && hour < 18) {
+            const slotIndex = Math.max(0, hour - 9) % courseOptions.length;
+            select.value = courseOptions[slotIndex].value;
+        }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        autoSelectPeriodByTime();
+        startLaptopWebcam();
+    });
+</script>
+{% endblock %}

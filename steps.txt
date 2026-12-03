@@ -1,0 +1,39 @@
+=======================================================
+   📸 SMART ATTENDANCE SYSTEM - HOW TO RUN & DEMO
+=======================================================
+
+Option A: All-in-One Demo Menu (Sabse Aasan)
+--------------------------------------------
+Sirf ye file double-click karein ya terminal me likhein:
+   demo.bat
+(Yahan se aap 1, 2, 3, 4 press karke sab kuch run kar sakte hain)
+
+
+Option B: Step-by-Step Terminal Commands
+-----------------------------------------
+
+▶ Step 0 (Optional): Purana Data & Model Reset Karna
+Jab bhi Ma'am / Sir ke samne fresh shuru karna ho:
+   python reset_system.py
+(Isse purana dataset, trained model aur attendance CSV clean ho jayegi)
+
+
+▶ Step 1: Naya Face Capture Karein
+   python capture_faces.py
+(Student ka naam enter karein, camera open hoga, 20 clean photos capture hongi)
+
+
+▶ Step 2: Model Train Karein
+   python train_faces.py
+(Captured photos se encodings bankar 'encoded_faces.pkl' generate ho jayegi)
+
+
+▶ Step 3: Attendance System Start Karein
+   python recognize_attendance.py
+(Camera open hoga: Registered face ko Green box + Name dikhega, aur Attendance.csv me entry save ho jayegi)
+
+
+▶ Step 4 (Bonus): Streamlit Web Dashboard
+Agar Ma'am ko modern web interface dikhana ho:
+   streamlit run app.py
+=======================================================
